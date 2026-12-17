@@ -83,7 +83,7 @@ VITE_GEMINI_MODEL=your_model_name
 npm run dev
 ```
 
-5. Open http://localhost:5173 in your browser.
+5. Open `http://localhost:5173` in your browser.
 
 ## 🔎 How to Use
 
