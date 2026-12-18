@@ -1,6 +1,23 @@
-const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-const MODEL = import.meta.env.VITE_GEMINI_MODEL || "gemini-2.5-flash";
-const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+// Backend server ka address. Local pe 3001 port, deploy ke baad Render ka link (VITE_API_URL se).
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+
+// Gemini ko seedha call nahi karte. Server ko prompt bhejte hain, key server pe rehti hai.
+async function callGemini(prompt, schema, temperature) {
+  let res;
+  try {
+    res = await fetch(`${API_URL}/api/gemini`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, schema, temperature }),
+    });
+  } catch {
+    throw new Error("Cannot reach the server. Please check your internet and try again.");
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
 
 // Gemini ko batate hain ki output EXACTLY kis shape mein chahiye
 const responseSchema = {
@@ -35,8 +52,6 @@ const responseSchema = {
 };
 
 export async function analyzeResume({ resume, jobDescription, roastLevel }) {
-  if (!API_KEY) throw new Error("API key is missing. Please check your .env file.");
-
   const tone =
     roastLevel === "savage"
       ? "Savage, sarcastic and funny like a stand-up comedian, but still based on real issues in the resume."
@@ -68,36 +83,8 @@ ${jobDescription}
 """
 `;
 
-  const res = await fetch(URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": API_KEY,
-    },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema,
-        temperature: 0.2,
-      },
-    }),
-  });
-
-  if (!res.ok) {
-    if (res.status === 429)
-      throw new Error("Rate limit hit (free tier). Please wait 1 minute and try again.");
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || `Request failed (${res.status})`);
-  }
-
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("Received an empty response from AI. Please try again.");
-
-  return JSON.parse(text);
+  return callGemini(prompt, responseSchema, 0.2);
 }
-
 
 const resumeSchema = {
   type: "OBJECT",
@@ -173,8 +160,6 @@ export async function generateImprovedResume({
   analysis,
   verifiedSkills = [],
 }) {
-  if (!API_KEY) throw new Error("API key is missing. Please check your .env file.");
-
   const prompt = `
 You are an expert resume writer. Rewrite the candidate's resume so it is optimized for the JOB DESCRIPTION and returns JSON.
 
@@ -214,78 +199,10 @@ ${JSON.stringify(analysis)}
 """
 `;
 
-  const res = await fetch(URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": API_KEY,
-    },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: resumeSchema,
-        temperature: 0.3,
-      },
-    }),
-  });
-
-  if (!res.ok) {
-    if (res.status === 429)
-      throw new Error("Rate limit hit (free tier). Please wait 1 minute and try again.");
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || `Request failed (${res.status})`);
-  }
-
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("Received an empty response from AI. Please try again.");
-
-  return JSON.parse(text);
+  return callGemini(prompt, resumeSchema, 0.3);
 }
+
 // ---------- Skill Verification Test ----------
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Common helper: Gemini call + auto-retry (503/429 pe 3 baar try karta hai)
-async function callGemini(prompt, schema, temperature) {
-  if (!API_KEY) throw new Error("API key is missing. Please check your .env file.");
-
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const res = await fetch(URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": API_KEY,
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: schema,
-          temperature,
-        },
-      }),
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error("Received an empty response from AI. Please try again.");
-      return JSON.parse(text);
-    }
-
-    const retryable = res.status === 503 || res.status === 429;
-    if (retryable && attempt < 3) {
-      await sleep(2000 * attempt);
-      continue;
-    }
-    if (res.status === 429)
-      throw new Error("Rate limit hit (free tier). Please wait 1 minute and try again.");
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || `Request failed (${res.status})`);
-  }
-}
 
 const testSchema = {
   type: "OBJECT",
