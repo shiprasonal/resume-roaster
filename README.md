@@ -2,7 +2,7 @@
 
 An AI-powered resume analyzer built with React, Tailwind CSS and the Gemini API. Upload or paste your resume, add a job description, and Resume Roaster gives you an ATS score, a funny but honest roast, better bullet points, and a skill verification test. At the end you can download an improved resume as a PDF.
 
-**Live demo:** coming soon
+**Live demo:** [https://resume-roaster-ecru.vercel.app](https://resume-roaster-ecru.vercel.app)
 
 ## ✨ Features
 
