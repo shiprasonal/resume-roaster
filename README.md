@@ -25,6 +25,7 @@ An AI-powered resume analyzer built with React, Tailwind CSS and the Gemini API.
 | --- | --- |
 | React + Vite | Component-based UI and fast development setup |
 | Tailwind CSS | Responsive styling and layout |
+| Node.js + Express | Small backend that keeps the Gemini API key secret |
 | Gemini API (REST + fetch) | ATS analysis, resume rewrite, skill test and grading as structured JSON |
 | pdf.js (pdfjs-dist) | Reads text from an uploaded PDF resume |
 | jsPDF | Creates the improved resume PDF |
@@ -32,21 +33,24 @@ An AI-powered resume analyzer built with React, Tailwind CSS and the Gemini API.
 
 ## 🔐 How It Works
 
-1. The resume text and job description are sent to Gemini with a prompt and a response schema, so the AI always returns clean JSON.
-2. The app shows the score, keywords, roast and bullet rewrites.
-3. You select the missing skills you know, and the app creates a short test for them. Multiple choice answers are checked in the app, and short answers are graded by the AI.
-4. Verified skills are passed to the resume rewrite step. The prompt tells the AI to use only facts from your original resume and never invent skills, employers or numbers.
-5. The improved resume is turned into a PDF in the browser.
+1. The browser never talks to Gemini directly. It sends the prompt to an Express server, and the server calls the Gemini API using a secret key stored in an environment variable. This keeps the key out of the frontend code.
+2. The server retries automatically when the AI is busy (503) or rate limited (429).
+3. The app shows the score, keywords, roast and bullet rewrites.
+4. You select the missing skills you know, and the app creates a short test for them. Multiple choice answers are checked in the app, and short answers are graded by the AI.
+5. Verified skills are passed to the resume rewrite step. The prompt tells the AI to use only facts from your original resume and never invent skills, employers or numbers.
+6. The improved resume is turned into a PDF in the browser.
 
 ## 📁 Project Structure
 
 ```
 resume-roaster/
 ├── public/
+├── server/
+│   └── index.js          # Express server, keeps the Gemini key secret
 ├── src/
 │   ├── components/       # ResumeInput, ScoreGauge, KeywordList, RoastCard, BulletRewrites, SkillTest
 │   ├── services/
-│   │   └── gemini.js     # All Gemini calls, schemas and retry logic
+│   │   └── gemini.js     # Prompts and schemas, calls the Express server
 │   ├── utils/
 │   │   ├── pdf.js        # Reads text from a PDF resume
 │   │   ├── resumePdf.js  # Builds the improved resume PDF
@@ -71,19 +75,25 @@ npm install
 3. Create a `.env` file in the project root:
 
 ```
-VITE_GEMINI_API_KEY=your_api_key_here
-VITE_GEMINI_MODEL=your_model_name
+GEMINI_API_KEY=your_api_key_here
+GEMINI_MODEL=your_model_name
 ```
 
-`VITE_GEMINI_MODEL` is optional. If you skip it, the app uses `gemini-2.5-flash`. Model names change over time, so check the Gemini API documentation if you see a "model not found" error.
+`GEMINI_MODEL` is optional. If you skip it, the server uses `gemini-2.5-flash`. Model names change over time, so check the Gemini API documentation if you see a "model not found" error.
 
-4. Start the app:
+4. Start the backend server in one terminal:
+
+```
+node server/index.js
+```
+
+5. Start the frontend in a second terminal:
 
 ```
 npm run dev
 ```
 
-5. Open `http://localhost:5173` in your browser.
+6. Open `http://localhost:5173` in your browser.
 
 ## 🔎 How to Use
 
@@ -97,18 +107,19 @@ npm run dev
 ## ⚠️ Notes
 
 - Results are AI-generated guidance. Always check the improved resume before sending it to a company.
-- This version calls the Gemini API directly from the browser, so the key is part of the frontend. If you deploy it, restrict your key in Google Cloud Console (allowed websites and only the Generative Language API). A backend that hides the key is planned.
+- The Gemini API key lives only on the server, in the `.env` file. The browser never sees it.
 - Never commit your `.env` file. It is listed in `.gitignore`.
 - The free tier has rate limits. If you see a rate limit message, wait a minute and try again.
 
 ## 💡 What I Learned
 
+- Building a small Express backend so the API key never reaches the browser.
 - Getting structured JSON from an AI using response schemas.
 - Writing strict prompts so the AI does not invent skills or inflate experience.
 - Retrying failed API calls with a delay when the service is busy.
 - Reading PDFs and generating PDFs in the browser.
 - Building a responsive UI with React and Tailwind CSS.
-- Using Git and GitHub, and keeping secrets out of a repository with `.gitignore`.
+- Using Git and GitHub, and keeping secrets out of a repository with `.gitignore`.s
 
 ## 👩‍💻 Author
 
